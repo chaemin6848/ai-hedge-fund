@@ -40,6 +40,12 @@ Usage::
 
     aihf paper status alpha | list | halt alpha --reason "..." | resume alpha
 
+    aihf live create alpha --mandate m.yaml --universe AAPL,MSFT [--account paper|live]
+    aihf live preview alpha | tick alpha | run alpha | status alpha | liquidate alpha --reason "..."
+        A fund that trades a real brokerage account (Alpaca): near the close,
+        behind pre-trade guards, with a second key for real money. See
+        LIVE_TRADING.md and hedge_fund/live/.
+
     aihf paper scorecard alpha
         Grade every analyst (hit rate, slugging, IC) and every strategy
         (P&L between executions) on the fund's ledger. JSON on stdout.
@@ -65,6 +71,7 @@ from hedge_fund.data import CachedDataClient, CallMeter, FDClient
 from hedge_fund.data.bars import is_intraday
 from hedge_fund.data.sessions import completed_through
 from hedge_fund.fund import Fund, load_spec, normalize_universe
+from hedge_fund.live.cli import add_live_parser, run_live
 from hedge_fund.paper import (
     deploy,
     is_running,
@@ -109,6 +116,8 @@ def main() -> None:
     try:
         if args.command == "backtest":
             _backtest(args, parser, console)
+        elif args.command == "live":
+            run_live(args, parser, console)
         else:
             _paper(args, parser, console)
     except (FundHalted, NothingDue, LedgerError) as exc:
@@ -182,6 +191,8 @@ def _parser() -> argparse.ArgumentParser:
 
     resume = actions.add_parser("resume", help="clear the kill switch")
     resume.add_argument("name")
+
+    add_live_parser(commands)
     return parser
 
 

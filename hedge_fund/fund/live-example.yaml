@@ -1,0 +1,35 @@
+# A mandate shaped for a real account: `aihf live create` accepts it as is.
+#
+# What makes it live-ready (each one is checked at deploy time):
+#   - long_only blends only: no accidental short in a cash account
+#   - max_gross_exposure below 0.98: fills a little above the mark never need margin
+#   - max_drawdown_pct set: the automatic stop-out sells to cash and stays there
+#
+# Start small. Paper-trade it first, then the broker's paper account, then
+# real money with a capital you can afford to lose entirely.
+#
+#   aihf backtest hedge_fund/fund/live-example.yaml --universe AAPL,MSFT,GOOGL,JNJ,KO
+#   aihf live create starter --mandate hedge_fund/fund/live-example.yaml --universe AAPL,MSFT,GOOGL,JNJ,KO
+#
+schema_version: 2
+name: live-starter
+strategies:
+  - name: quality-value
+    blend: {mode: long_only}
+    models:
+      - name: buffett
+      - name: graham
+      - name: munger
+risk:
+  max_position_pct: 0.20      # no name above 20% of the fund
+  max_gross_exposure: 0.95    # keep 5% cash
+  halve_drawdown_pct: 0.08    # 8% off the peak: run at half size
+  max_drawdown_pct: 0.15      # 15% off the peak: sell everything, stay in cash
+  max_adv_pct: 0.01           # never more than 1% of a name's daily volume
+costs:
+  spread_bps: 5
+  commission_per_share: 0.0   # Alpaca charges no commission on US equities
+  min_trade_pct: 0.01         # skip adds under 1% of equity: not worth the spread
+capital: 10000
+rebalance: weekly
+benchmark: SPY

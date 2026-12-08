@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from hedge_fund.brokers.paper import PaperBroker
 from hedge_fund.fund import FundSpec, normalize_universe
+from hedge_fund.live.config import check_live_mandate, LiveConfig
 from hedge_fund.paper.ledger import Ledger
 from hedge_fund.paths import PAPER_DIR
 
@@ -37,8 +38,17 @@ class DeployedFund(BaseModel):
     name: str
     spec: FundSpec                      # snapshot of the mandate at deploy time
     universe: list[str]
-    broker: Literal["paper"] = "paper"
+    broker: Literal["paper", "live"] = "paper"
     created: str                        # YYYY-MM-DD
+    live: LiveConfig | None = None      # how a live fund reaches its account
+
+    def dump(self) -> dict:
+        """fund.yaml's content. A paper fund writes no `live` key, exactly
+        as every paper fund did before live funds existed."""
+        data = self.model_dump()
+        if self.live is None:
+            data.pop("live")
+        return data
 
 
 def validate_fund_name(name: str) -> str:
@@ -53,22 +63,32 @@ def validate_fund_name(name: str) -> str:
 
 def deploy(
     name: str, spec: FundSpec, universe: list[str], *, root: Path = PAPER_DIR,
+    live: LiveConfig | None = None,
 ) -> Path:
-    """Create paper/<name>/ with an empty ledger and a book seeded with the
-    mandate's capital. Returns the fund's directory. Refuses to overwrite."""
+    """Create <root>/<name>/ with an empty ledger and a book seeded with the
+    mandate's capital. Returns the fund's directory. Refuses to overwrite.
+    With *live*, the fund trades a real account (hedge_fund.live) and the
+    mandate must pass the live checks first."""
     validate_fund_name(name)
     universe = normalize_universe(universe)
+    if live is not None:
+        check_live_mandate(spec, live)
     directory = Path(root) / name
     if directory.exists():
-        raise FileExistsError(f"paper fund {name!r} already exists at {directory}")
+        raise FileExistsError(f"fund {name!r} already exists at {directory}")
     deployed = DeployedFund(
         name=name, spec=spec, universe=universe, created=_date.today().isoformat(),
+        broker="live" if live is not None else "paper", live=live,
     )
     directory.mkdir(parents=True)
     (directory / FUND_FILE).write_text(
-        yaml.safe_dump(deployed.model_dump(), sort_keys=False)
+        yaml.safe_dump(deployed.dump(), sort_keys=False)
     )
-    PaperBroker.create(directory / BROKER_FILE, spec.capital, spec.costs)
+    if live is not None:
+        from hedge_fund.live.broker import LiveBroker
+        LiveBroker.create(directory / BROKER_FILE, spec.capital)
+    else:
+        PaperBroker.create(directory / BROKER_FILE, spec.capital, spec.costs)
     Ledger(directory).init()
     return directory
 
