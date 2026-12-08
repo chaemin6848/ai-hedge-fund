@@ -8,6 +8,8 @@ so a pipx install behaves exactly like a checkout.
     mandates/<name>.yaml           templates: the desk, no state
     paper/<name>/                  a deployed fund: fund.yaml, ledger/, broker.json,
                                    control.json, events.jsonl
+    live/<name>/                   a fund trading a real account: the same files,
+                                   plus orders.jsonl (every order sent, and its outcome)
     research/<fund>-<start>-<end>-<stamp>.json   backtest results, disposable
 
 Textual-free and import-light on purpose: every layer (CLI, TUI, caches)
@@ -23,6 +25,7 @@ from pathlib import Path
 USER_DIR = Path.home() / ".hedge-fund"
 MANDATES_DIR = USER_DIR / "mandates"
 PAPER_DIR = USER_DIR / "paper"
+LIVE_DIR = USER_DIR / "live"
 RESEARCH_DIR = USER_DIR / "research"
 CACHE_DIR = USER_DIR / "cache"
 ENV_PATH = USER_DIR / ".env"
