@@ -174,12 +174,41 @@ class Quiet:
         raise AssertionError("no spinner in tests")
 
 
-def test_balance_command_prints_both_markets(nh, capsys):
-    _, _, reader = nh
+def test_balance_command_prints_every_market(nh, capsys):
+    fake, _, reader = nh
     run_nh(argparse.Namespace(action="balance", account=None, market="all"), None, Quiet(), reader=reader)
     out = json.loads(capsys.readouterr().out)
     assert out["account"] == "20012345601"
+    assert [b["market"] for b in out["balances"]] == ["kr", "us", "jp"]
+    nations = [json.loads(r["data"])["Input_0"]["fc_sec_trd_nat_cd"] for r in fake.requests
+               if r["url"].endswith("/gbstock/inquiry/v1/balance")]
+    assert nations == ["200", "070"]
+
+
+def test_balance_all_survives_one_market_refusing(nh, capsys):
+    fake, _, reader = nh
+    real_post = fake.post
+
+    def post(url, headers=None, data=None, params=None, timeout=None):
+        if data and '"070"' in data:
+            fake.requests.append({"url": url, "headers": headers, "data": data, "params": params})
+            return Response(200, {"rsp_cd": "40000", "rsp_msg": "해외주식 일본 미신청"})
+        return real_post(url, headers=headers, data=data, params=params, timeout=timeout)
+
+    fake.post = post
+    console = Quiet()
+    run_nh(argparse.Namespace(action="balance", account=None, market="all"), None, console, reader=reader)
+    out = json.loads(capsys.readouterr().out)
     assert [b["market"] for b in out["balances"]] == ["kr", "us"]
+    assert any("해외주식 일본 미신청" in str(line) for line in console.lines)
+
+
+def test_balance_command_reads_japan_alone(nh, capsys):
+    fake, _, reader = nh
+    run_nh(argparse.Namespace(action="balance", account=None, market="jp"), None, Quiet(), reader=reader)
+    out = json.loads(capsys.readouterr().out)
+    assert [(b["market"], b["currency"]) for b in out["balances"]] == [("jp", "JPY")]
+    assert json.loads(fake.requests[-1]["data"])["Input_0"]["fc_sec_trd_nat_cd"] == "070"
 
 
 def test_review_sets_the_funds_target_beside_your_holdings(nh, capsys, monkeypatch, tmp_path):

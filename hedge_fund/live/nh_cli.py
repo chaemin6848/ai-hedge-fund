@@ -1,7 +1,7 @@
 """`aihf nh …` — read an NH투자증권 account and let the fund's analysts review it.
 
     aihf nh accounts                         every account the app key can see
-    aihf nh balance [--account N] [--market kr|us|all]
+    aihf nh balance [--account N] [--market kr|us|jp|all]
     aihf nh review  [--account N] [--mandate m.yaml]
 
 Read-only: nothing here can place an order (see hedge_fund.live.nh).
@@ -35,7 +35,7 @@ def add_nh_parser(commands) -> None:
     actions.add_parser("accounts", help="every account the app key can see")
     balance = actions.add_parser("balance", help="cash and holdings")
     balance.add_argument("--account", help="account number (default: NHPLUG_DEFAULT_ACCOUNT, or the only one)")
-    balance.add_argument("--market", choices=["kr", "us", "all"], default="all")
+    balance.add_argument("--market", choices=["kr", "us", "jp", "all"], default="all")
     review = actions.add_parser("review", help="the fund's analysts on your NH US holdings; trades nothing")
     review.add_argument("--account")
     review.add_argument("--mandate", default=str(DEFAULT_REVIEW_MANDATE),
@@ -74,8 +74,14 @@ def _balance(reader: NHPlugReader, args, console: Console) -> None:
     balances: list[Balance] = []
     if args.market in ("kr", "all"):
         balances.append(reader.domestic(account))
-    if args.market in ("us", "all"):
-        balances.append(reader.overseas(account, "us"))
+    for market in ("us", "jp"):
+        if args.market == market:
+            balances.append(reader.overseas(account, market))
+        elif args.market == "all":
+            try:
+                balances.append(reader.overseas(account, market))
+            except NHError as exc:   # one market refused must not hide the others
+                console.print(f"[yellow]{market.upper()}: {exc}[/]")
     print(json.dumps({"account": account, "balances": [asdict(b) for b in balances]}, ensure_ascii=False, indent=2))
     for balance in balances:
         console.print(_balance_table(account, balance))
@@ -86,8 +92,9 @@ def _balance(reader: NHPlugReader, args, console: Console) -> None:
 
 
 def _balance_table(account: str, balance: Balance) -> Table:
-    unit = "₩" if balance.currency == "KRW" else "$" if balance.currency == "USD" else balance.currency + " "
-    money = (lambda x: f"{unit}{x:,.0f}") if balance.currency == "KRW" else (lambda x: f"{unit}{x:,.2f}")
+    unit = {"KRW": "₩", "USD": "$", "JPY": "¥"}.get(balance.currency, balance.currency + " ")
+    whole = balance.currency in ("KRW", "JPY")
+    money = (lambda x: f"{unit}{x:,.0f}") if whole else (lambda x: f"{unit}{x:,.2f}")
     table = Table(title=f"{account} · {'국내' if balance.market == 'kr' else balance.market.upper()} · "
                         f"cash {money(balance.cash)} · holdings {money(balance.total_value)}")
     for column in ("ticker", "name", "qty", "price", "value", "weight", "P/L"):
