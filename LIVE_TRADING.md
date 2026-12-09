@@ -129,6 +129,38 @@ CRON_TZ=America/New_York
   control.json     킬 스위치
 ```
 
+## NH투자증권 계좌 조회 (`aihf nh`, 읽기 전용)
+
+NH투자증권 PLUG Open API로 계좌를 **읽기만** 합니다. 이 코드는 정해진 조회 경로 3개
+(계좌 목록, 국내 잔고, 해외 잔고)만 호출하도록 막혀 있어서 주문을 낼 수 없습니다.
+
+1. https://www.nhplug.com/intro (나무) 또는 https://www.n2plug.com/intro (N2)에서 앱키 신청
+2. `~/.hedge-fund/.env`에 추가 (NH 공식 SDK·MCP와 같은 이름이라 기존 설정을 그대로 씁니다):
+   ```
+   NHPLUG_APP_KEY=...
+   NHPLUG_APP_SECRET=...
+   NHPLUG_DEFAULT_ACCOUNT=...     # 선택: 계좌가 여러 개일 때
+   ```
+   N2 고객은 `NHPLUG_BASE_URL`과 `NHPLUG_AUTH_URL`을 `https://api.n2plug.com:8443`으로.
+3. 사용:
+   ```bash
+   aihf nh accounts                     # 계좌 목록 (01·02 실계좌, 03 모의투자)
+   aihf nh balance                      # 국내 + 미국 잔고, 비중, 손익
+   aihf nh balance --market us          # 미국만
+   aihf nh review                       # AI 애널리스트가 내 미국 보유종목을 평가
+   aihf nh review --mandate my.yaml     # 다른 운용지침의 애널리스트로
+   ```
+
+`review`는 내 미국 보유종목을 펀드의 유니버스로 삼아, 최근 종가 기준으로 애널리스트 의견과
+펀드라면 담을 비중(리스크 한도 적용 후)을 내 실제 비중 옆에 보여줍니다. 아무것도 매매하지
+않는 참고 의견이며, 국내 종목은 데이터 제공처(Financial Datasets)가 다루지 않아 제외됩니다.
+
+- 토큰은 `~/.hedge-fund/cache/nh-token-*.json`(권한 600)에 24시간 캐시됩니다. NH는 토큰을
+  새로 발급할 때마다 보안 알림을 보내므로, 캐시 덕분에 하루 한 번만 알림이 옵니다.
+- 호출은 초당 4회로 제한합니다 (NH 한도 약 5회).
+- 응답 필드명은 NH 공식 OpenAPI 명세에서 가져왔지만, 실제 계좌로는 아직 검증하지 못했습니다.
+  값이 이상하면 `aihf nh balance`의 JSON 출력(계좌번호는 가리고)을 보여주세요.
+
 ## 알려진 한계
 
 - **브로커**: 현재 Alpaca(미국 주식)만 지원합니다. 다른 브로커(예: 한국투자증권 해외주식 API)는

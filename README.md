@@ -67,6 +67,8 @@ aihf live preview starter        # what today's session would send; sends nothin
 aihf live tick starter           # after 15:40 New York time: real orders
 ```
 
+`aihf nh accounts | balance | review` reads an NH투자증권 account through its PLUG Open API — read-only by construction — and lets a mandate's analysts review the US stocks you hold there.
+
 
 
 ## Development
