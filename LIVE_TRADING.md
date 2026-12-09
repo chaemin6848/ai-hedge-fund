@@ -145,8 +145,8 @@ NH투자증권 PLUG Open API로 계좌를 **읽기만** 합니다. 이 코드는
 3. 사용:
    ```bash
    aihf nh accounts                     # 계좌 목록 (01·02 실계좌, 03 모의투자)
-   aihf nh balance                      # 국내 + 미국 잔고, 비중, 손익
-   aihf nh balance --market us          # 미국만
+   aihf nh balance                      # 국내 + 미국 + 일본 잔고, 비중, 손익
+   aihf nh balance --market us          # 미국만 (kr, jp도 가능)
    aihf nh review                       # AI 애널리스트가 내 미국 보유종목을 평가
    aihf nh review --mandate my.yaml     # 다른 운용지침의 애널리스트로
    ```
