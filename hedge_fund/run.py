@@ -46,6 +46,10 @@ Usage::
         behind pre-trade guards, with a second key for real money. See
         LIVE_TRADING.md and hedge_fund/live/.
 
+    aihf nh accounts | balance [--market kr|us] | review [--mandate m.yaml]
+        Read an NH투자증권 account (PLUG Open API, read-only) and let a
+        mandate's analysts review the US stocks you hold there.
+
     aihf paper scorecard alpha
         Grade every analyst (hit rate, slugging, IC) and every strategy
         (P&L between executions) on the fund's ledger. JSON on stdout.
@@ -72,6 +76,7 @@ from hedge_fund.data.bars import is_intraday
 from hedge_fund.data.sessions import completed_through
 from hedge_fund.fund import Fund, load_spec, normalize_universe
 from hedge_fund.live.cli import add_live_parser, run_live
+from hedge_fund.live.nh_cli import add_nh_parser, run_nh
 from hedge_fund.paper import (
     deploy,
     is_running,
@@ -118,6 +123,8 @@ def main() -> None:
             _backtest(args, parser, console)
         elif args.command == "live":
             run_live(args, parser, console)
+        elif args.command == "nh":
+            run_nh(args, parser, console)
         else:
             _paper(args, parser, console)
     except (FundHalted, NothingDue, LedgerError) as exc:
@@ -193,6 +200,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("name")
 
     add_live_parser(commands)
+    add_nh_parser(commands)
     return parser
 
 
